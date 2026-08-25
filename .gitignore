@@ -1,0 +1,42 @@
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python caches / build
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+build/
+dist/
+
+# Project runtime (local JSON store, generated at run time)
+idea_garden/.runtime/
+
+# AgentCore starter toolkit generated artifacts
+.bedrock_agentcore.yaml
+Dockerfile.bedrock_agentcore
+.dockerignore.bedrock_agentcore
+
+# Logs / scratch
+*.log
+consolelog*.txt
+cl*.txt
+execution-log.txt
+
+# Secrets / local AWS config (never commit)
+.env
+.env.*
+*.pem
+*.key
+aws.json
+credentials
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

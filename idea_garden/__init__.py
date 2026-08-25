@@ -1,0 +1,1 @@
+"""Idea Garden Agent package."""

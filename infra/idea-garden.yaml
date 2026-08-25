@@ -1,0 +1,253 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Idea Garden Agent - core infrastructure. Provisions the two DynamoDB tables
+  (Seeds, Blooms), a least-privilege IAM role for the agent (Bedrock invoke + DynamoDB
+  CRUD on exactly these two tables), an OPTIONAL EC2 host that runs the Streamlit
+  container, and an OPTIONAL Amazon Bedrock AgentCore Runtime (managed serverless
+  runtime for the Strands agent). Hosting and the AgentCore Runtime are opt-in so the
+  data/IAM core always deploys cleanly even before a container image exists.
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: IdeaGarden
+    Description: Prefix for resource names.
+
+  DeployHosting:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: >
+      If true, also provision an EC2 instance that runs the Streamlit container.
+      If false, only DynamoDB + IAM are created (run the container locally against them).
+
+  ContainerImage:
+    Type: String
+    Default: ""
+    Description: >
+      ECR/registry image URI for the Streamlit app. Required only when DeployHosting=true.
+
+  InstanceType:
+    Type: String
+    Default: t3.small
+    Description: EC2 instance type (used only when DeployHosting=true).
+
+  LatestAmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+    Description: Latest Amazon Linux 2023 AMI (resolved via SSM public parameter).
+
+  AllowedIngressCidr:
+    Type: String
+    Default: 0.0.0.0/0
+    Description: CIDR allowed to reach the Streamlit port (restrict for real use).
+
+  DeployAgentCoreRuntime:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: >
+      If true, also provision an Amazon Bedrock AgentCore Runtime (managed serverless
+      runtime) for the Strands agent. Requires AgentRuntimeImageUri to point at an ECR
+      image that packages the agent. Opt-in because the runtime cannot be created
+      without an existing container image.
+
+  AgentRuntimeImageUri:
+    Type: String
+    Default: ""
+    Description: >
+      ECR image URI packaging the Strands agent for AgentCore Runtime. Required only
+      when DeployAgentCoreRuntime=true. Must be an ECR URI, e.g.
+      272736188104.dkr.ecr.us-west-2.amazonaws.com/idea-garden-agent:latest
+
+Conditions:
+  WithHosting: !Equals [!Ref DeployHosting, "true"]
+  WithAgentCore: !Equals [!Ref DeployAgentCoreRuntime, "true"]
+
+Rules:
+  # If the declarative AgentCore Runtime path is enabled, an ECR image URI is required.
+  # Prefer the starter toolkit (scripts/deploy_agentcore.py) instead of this path; do
+  # not use both, or you will create two runtimes.
+  AgentCoreImageRequired:
+    RuleCondition: !Equals [!Ref DeployAgentCoreRuntime, "true"]
+    Assertions:
+      - Assert: !Not [!Equals [!Ref AgentRuntimeImageUri, ""]]
+        AssertDescription: >
+          AgentRuntimeImageUri is required when DeployAgentCoreRuntime=true (provide an
+          ARM64 ECR image URI). If you deployed via the starter toolkit instead, leave
+          DeployAgentCoreRuntime=false to avoid creating a second runtime.
+
+Resources:
+  SeedsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${ProjectName}-Seeds"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+
+  BloomsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${ProjectName}-Blooms"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: bloom_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: bloom_id
+          KeyType: HASH
+
+  AgentRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "${ProjectName}-AgentRole"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service:
+                - ec2.amazonaws.com
+                - bedrock-agentcore.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: BedrockInvoke
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - bedrock:InvokeModel
+                  - bedrock:InvokeModelWithResponseStream
+                Resource: "*"
+        - PolicyName: DynamoAccess
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - dynamodb:GetItem
+                  - dynamodb:PutItem
+                  - dynamodb:UpdateItem
+                  - dynamodb:DeleteItem
+                  - dynamodb:Scan
+                  - dynamodb:Query
+                  - dynamodb:BatchWriteItem
+                Resource:
+                  - !GetAtt SeedsTable.Arn
+                  - !GetAtt BloomsTable.Arn
+        - PolicyName: AgentCoreRuntimeSupport
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - ecr:GetAuthorizationToken
+                  - ecr:BatchGetImage
+                  - ecr:GetDownloadUrlForLayer
+                Resource: "*"
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogGroup
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                  - logs:DescribeLogStreams
+                Resource: "*"
+
+  InstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Condition: WithHosting
+    Properties:
+      Roles:
+        - !Ref AgentRole
+
+  AppSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Condition: WithHosting
+    Properties:
+      GroupDescription: Idea Garden Streamlit access
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 8501
+          ToPort: 8501
+          CidrIp: !Ref AllowedIngressCidr
+
+  AppInstance:
+    Type: AWS::EC2::Instance
+    Condition: WithHosting
+    Properties:
+      InstanceType: !Ref InstanceType
+      ImageId: !Ref LatestAmiId
+      IamInstanceProfile: !Ref InstanceProfile
+      SecurityGroupIds:
+        - !GetAtt AppSecurityGroup.GroupId
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-app"
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -euxo pipefail
+          dnf update -y
+          dnf install -y docker
+          systemctl enable --now docker
+          # Authenticate to ECR before pulling the private image. The instance role
+          # (AgentRole) grants ecr:GetAuthorizationToken + pull permissions. Without this
+          # login, `docker run` fails with "no basic auth credentials".
+          aws ecr get-login-password --region ${AWS::Region} \
+            | docker login --username AWS --password-stdin "${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com"
+          docker run -d --restart always -p 8501:8501 \
+            -e USE_DYNAMODB=true \
+            -e AWS_REGION=${AWS::Region} \
+            -e SEEDS_TABLE=${ProjectName}-Seeds \
+            -e BLOOMS_TABLE=${ProjectName}-Blooms \
+            ${ContainerImage}
+
+  AgentCoreRuntime:
+    Type: AWS::BedrockAgentCore::Runtime
+    Condition: WithAgentCore
+    Properties:
+      # Name pattern is [a-zA-Z][a-zA-Z0-9_]{0,47} - no hyphens allowed.
+      AgentRuntimeName: IdeaGardenAgentRuntime
+      Description: Managed serverless runtime for the Idea Garden Strands agent.
+      RoleArn: !GetAtt AgentRole.Arn
+      ProtocolConfiguration: HTTP
+      NetworkConfiguration:
+        NetworkMode: PUBLIC
+      AgentRuntimeArtifact:
+        ContainerConfiguration:
+          ContainerUri: !Ref AgentRuntimeImageUri
+      EnvironmentVariables:
+        USE_DYNAMODB: "true"
+        AWS_REGION: !Ref AWS::Region
+        SEEDS_TABLE: !Sub "${ProjectName}-Seeds"
+        BLOOMS_TABLE: !Sub "${ProjectName}-Blooms"
+
+Outputs:
+  SeedsTableName:
+    Value: !Ref SeedsTable
+    Export:
+      Name: !Sub "${ProjectName}-SeedsTable"
+  BloomsTableName:
+    Value: !Ref BloomsTable
+    Export:
+      Name: !Sub "${ProjectName}-BloomsTable"
+  AgentRoleArn:
+    Value: !GetAtt AgentRole.Arn
+  AppUrl:
+    Condition: WithHosting
+    Description: Streamlit URL (allow ~2 min for the container to start).
+    Value: !Sub "http://${AppInstance.PublicDnsName}:8501"
+  AgentRuntimeArn:
+    Condition: WithAgentCore
+    Description: ARN of the AgentCore Runtime (set AGENTCORE_RUNTIME_ARN to this).
+    Value: !GetAtt AgentCoreRuntime.AgentRuntimeArn
+  AgentRuntimeId:
+    Condition: WithAgentCore
+    Description: Unique ID of the AgentCore Runtime.
+    Value: !GetAtt AgentCoreRuntime.AgentRuntimeId

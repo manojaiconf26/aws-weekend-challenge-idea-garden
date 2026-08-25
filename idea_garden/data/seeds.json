@@ -1,0 +1,102 @@
+[
+  {
+    "id": "seed-robot-assistant",
+    "title": "Robot Assistant",
+    "description": "A home robot concept that performs everyday household tasks through natural language commands and autonomous planning.",
+    "tags": ["robotics", "agents", "automation", "home"],
+    "capabilities": [
+      "Task planning and decomposition",
+      "Natural language command handling",
+      "Actuation and motion control concepts",
+      "Autonomous decision loops"
+    ],
+    "potential_applications": [
+      "Home automation",
+      "Elder assistance",
+      "Warehouse helpers",
+      "Simulated robotics research"
+    ],
+    "lifecycle_state": "ACTIVE",
+    "created_at": "2025-01-15T09:00:00Z"
+  },
+  {
+    "id": "seed-agent-evaluation",
+    "title": "Agent Evaluation",
+    "description": "A framework for scoring the quality, safety, and reliability of autonomous agents across tasks and trajectories.",
+    "tags": ["agents", "evaluation", "testing", "quality"],
+    "capabilities": [
+      "Trajectory scoring",
+      "Tool-use accuracy measurement",
+      "Failure detection",
+      "Regression testing for agents"
+    ],
+    "potential_applications": [
+      "Agent CI/CD gates",
+      "Model comparison",
+      "Safety auditing",
+      "Benchmark construction"
+    ],
+    "lifecycle_state": "ACTIVE",
+    "created_at": "2025-02-02T09:00:00Z"
+  },
+  {
+    "id": "seed-edge-multimodal-ai",
+    "title": "Edge Multimodal AI",
+    "description": "Running multimodal AI models (vision + language) locally on edge devices for offline, privacy-preserving inference.",
+    "tags": ["edge", "multimodal", "vision", "offline", "privacy"],
+    "capabilities": [
+      "Local AI inference",
+      "Vision understanding",
+      "Edge deployment",
+      "Offline operation without cloud connectivity"
+    ],
+    "potential_applications": [
+      "Robotics",
+      "Offline assistants",
+      "Privacy-first AI",
+      "IoT devices"
+    ],
+    "lifecycle_state": "DORMANT",
+    "created_at": "2024-09-10T09:00:00Z"
+  },
+  {
+    "id": "seed-mcp-experiment",
+    "title": "MCP Experiment",
+    "description": "An experiment integrating the Model Context Protocol to give agents standardized access to external tools and data sources.",
+    "tags": ["mcp", "agents", "tools", "integration"],
+    "capabilities": [
+      "Standardized tool connectivity",
+      "External data source access",
+      "Composable tool servers",
+      "Interoperable agent tooling"
+    ],
+    "potential_applications": [
+      "Agent tool ecosystems",
+      "Enterprise data access",
+      "Plugin marketplaces",
+      "Cross-agent interoperability"
+    ],
+    "lifecycle_state": "ACTIVE",
+    "created_at": "2025-03-20T09:00:00Z"
+  },
+  {
+    "id": "seed-ai-security",
+    "title": "AI Security",
+    "description": "Techniques for securing AI systems: prompt-injection defense, least-privilege tool access, and guardrails for autonomous agents.",
+    "tags": ["security", "agents", "guardrails", "safety"],
+    "capabilities": [
+      "Prompt-injection mitigation",
+      "Least-privilege access design",
+      "Guardrail enforcement",
+      "Threat modeling for agents"
+    ],
+    "potential_applications": [
+      "Secure agent deployments",
+      "Compliance",
+      "Red-teaming",
+      "Trusted autonomy"
+    ],
+    "lifecycle_state": "ACTIVE",
+    "created_at": "2025-04-05T09:00:00Z"
+  }
+]

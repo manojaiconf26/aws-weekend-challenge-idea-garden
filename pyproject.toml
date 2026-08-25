@@ -1,0 +1,19 @@
+[project]
+name = "idea-garden-agent"
+version = "0.1.0"
+description = "Idea Garden Agent - an autonomous Strands agent that remembers dormant ideas and reactivates them when new opportunities appear."
+requires-python = ">=3.10"
+dependencies = [
+    "strands-agents>=1.0.0",
+    "strands-agents-tools>=0.2.0",
+    "boto3>=1.34.0",
+    "streamlit>=1.36.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"

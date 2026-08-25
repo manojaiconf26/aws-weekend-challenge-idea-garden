@@ -1,0 +1,18 @@
+Title: Offline Autonomous AI Challenge
+
+Description:
+Build an autonomous AI system that can operate without cloud connectivity. The system
+should be able to perceive its environment, reason about tasks, and act — all while
+running entirely on local hardware with no internet connection.
+
+Themes:
+- Autonomy
+- Offline / edge computing
+- Multimodal perception
+
+Requirements:
+- Runs fully offline (no cloud dependency at inference time)
+- Handles vision + language
+- Demonstrates autonomous task execution
+
+Deadline (optional): 2 weeks
